@@ -1,0 +1,85 @@
+---
+- name: Détecter la version Debian / Raspberry Pi OS
+  ansible.builtin.set_fact:
+    rpi_os_codename: "{{ ansible_facts['lsb']['codename'] | default(ansible_facts['distribution_release']) }}"
+    gnome_generation: "{{ ansible_facts['distribution_major_version'] }}"
+
+- name: Afficher la cible GNOME détectée
+  ansible.builtin.debug:
+    msg: >-
+      OS={{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      ({{ rpi_os_codename }}) → GNOME via {{ gnome_desktop_package }}
+
+- name: Préselectionner GDM comme display manager (debconf)
+  ansible.builtin.debconf:
+    name: gdm3
+    question: shared/default-x-display-manager
+    value: gdm3
+    vtype: select
+
+- name: Installer GNOME Desktop (métapaquet)
+  ansible.builtin.apt:
+    name: "{{ gnome_desktop_package }}"
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  async: 7200
+  poll: 30
+
+- name: Installer paquets complémentaires GNOME / GDM
+  ansible.builtin.apt:
+    name: "{{ gnome_extra_packages }}"
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Localiser l'unité systemd GDM
+  ansible.builtin.shell: |
+    for f in /lib/systemd/system/gdm3.service \
+             /usr/lib/systemd/system/gdm3.service \
+             /lib/systemd/system/gdm.service \
+             /usr/lib/systemd/system/gdm.service; do
+      if [ -e "$f" ]; then echo "$f"; exit 0; fi
+    done
+    exit 1
+  register: gdm_unit_find
+  changed_when: false
+
+- name: Définir GDM comme display manager systemd
+  ansible.builtin.file:
+    src: "{{ gdm_unit_find.stdout }}"
+    dest: /etc/systemd/system/display-manager.service
+    state: link
+    force: true
+
+- name: Enregistrer GDM dans default-display-manager
+  ansible.builtin.copy:
+    dest: /etc/X11/default-display-manager
+    content: "/usr/sbin/gdm3\n"
+    mode: "0644"
+
+- name: Activer la cible graphique
+  ansible.builtin.command:
+    cmd: systemctl set-default {{ graphical_target }}
+  changed_when: true
+
+- name: Arrêter SDDM s'il est actif (évite conflit DM)
+  ansible.builtin.systemd:
+    name: sddm
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: Activer et démarrer GDM
+  ansible.builtin.systemd:
+    name: gdm3
+    enabled: true
+    state: started
+    daemon_reload: true
+  failed_when: false
+
+- name: Résumé post-installation
+  ansible.builtin.debug:
+    msg: >-
+      GNOME installé ({{ gnome_desktop_package }}).
+      Redémarrer le Pi pour démarrer sur GDM / GNOME Wayland.

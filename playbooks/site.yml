@@ -1,13 +1,25 @@
 ---
-- name: Lab RPi5 — base + KDE Plasma
+- name: Lab RPi5 — base + bureau au choix
   hosts: rpi5
   gather_facts: true
+  pre_tasks:
+    - name: Valider le choix de bureau
+      ansible.builtin.assert:
+        that:
+          - desktop_environment is defined
+          - desktop_environment in ['plasma', 'gnome']
+        fail_msg: >-
+          desktop_environment doit être 'plasma' ou 'gnome'
+          (reçu: {{ desktop_environment | default('non défini') }})
   roles:
     - role: common
     - role: kde_plasma
+      when: desktop_environment == 'plasma'
+    - role: gnome
+      when: desktop_environment == 'gnome'
   post_tasks:
-    - name: Redémarrer pour démarrer sur Plasma / SDDM
+    - name: Redémarrer pour démarrer sur le bureau choisi
       ansible.builtin.reboot:
-        msg: Redémarrage après installation KDE Plasma
+        msg: "Redémarrage après installation {{ desktop_environment }}"
         reboot_timeout: 600
       when: reboot_after_install | default(true) | bool

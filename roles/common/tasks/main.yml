@@ -27,6 +27,11 @@
       - network-manager
     state: present
 
+- name: Installer paquets partagés (GPU, audio, impression, bureautique)
+  ansible.builtin.apt:
+    name: "{{ common_extra_packages }}"
+    state: present
+
 - name: Configurer le fuseau horaire
   community.general.timezone:
     name: "{{ timezone }}"

@@ -1,19 +1,28 @@
 ---
 - name: Détecter la version Debian / Raspberry Pi OS
   ansible.builtin.set_fact:
-    rpi_os_codename: "{{ ansible_lsb.codename | default(ansible_distribution_release) }}"
-    plasma_generation: "{{ '6' if (ansible_distribution_major_version | int) >= 13 else '5' }}"
+    rpi_os_codename: "{{ ansible_facts['lsb']['codename'] | default(ansible_facts['distribution_release']) }}"
+    plasma_generation: "{{ '6' if (ansible_facts['distribution_major_version'] | int) >= 13 else '5' }}"
 
 - name: Afficher la cible Plasma détectée
   ansible.builtin.debug:
     msg: >-
-      OS={{ ansible_distribution }} {{ ansible_distribution_version }}
+      OS={{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
       ({{ rpi_os_codename }}) → KDE Plasma {{ plasma_generation }}
+
+- name: Préselectionner SDDM comme display manager (debconf)
+  ansible.builtin.debconf:
+    name: sddm
+    question: shared/default-x-display-manager
+    value: sddm
+    vtype: select
 
 - name: Installer KDE Plasma Desktop (métapaquet)
   ansible.builtin.apt:
     name: "{{ kde_desktop_package }}"
     state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
   async: 7200
   poll: 30
 
@@ -21,6 +30,8 @@
   ansible.builtin.apt:
     name: kde-full
     state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
   when: kde_install_full | bool
   async: 10800
   poll: 30
@@ -29,6 +40,8 @@
   ansible.builtin.apt:
     name: "{{ kde_extra_packages }}"
     state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
 
 - name: Créer le répertoire de configuration SDDM
   ansible.builtin.file:
@@ -62,11 +75,24 @@
     state: link
     force: true
 
+- name: Enregistrer SDDM dans default-display-manager
+  ansible.builtin.copy:
+    dest: /etc/X11/default-display-manager
+    content: "/usr/bin/sddm\n"
+    mode: "0644"
+
 - name: Activer la cible graphique
   ansible.builtin.command:
     cmd: systemctl set-default {{ graphical_target }}
   changed_when: true
   register: set_graphical
+
+- name: Arrêter GDM s'il est actif (évite conflit DM)
+  ansible.builtin.systemd:
+    name: gdm3
+    state: stopped
+    enabled: false
+  failed_when: false
 
 - name: Activer et démarrer SDDM
   ansible.builtin.systemd:

@@ -1,16 +1,31 @@
 ---
-# Packages KDE — Plasma 6 sur Trixie, Plasma 5.27 sur Bookworm
-kde_desktop_package: kde-plasma-desktop
-# Poste bureautique : bureau + apps utiles (sans kde-full)
-kde_extra_packages:
-  # Session graphique / RPi
-  - sddm
-  - kde-config-sddm
+# Choix du bureau : plasma | gnome
+desktop_environment: gnome
+
+# Cible graphique systemd
+graphical_target: graphical.target
+
+# Locale / clavier
+system_locale: fr_FR.UTF-8
+keyboard_layout: fr
+timezone: Europe/Paris
+
+# --- Socle partagé (rôle common) ---
+common_extra_packages:
   - gldriver-test
-  - plasma-nm
   - pipewire
   - wireplumber
-  # Bureau KDE
+  - cups
+  - libreoffice
+  - chromium
+  - thunderbird
+
+# --- KDE Plasma ---
+kde_desktop_package: kde-plasma-desktop
+kde_extra_packages:
+  - sddm
+  - kde-config-sddm
+  - plasma-nm
   - dolphin
   - konsole
   - kate
@@ -19,25 +34,18 @@ kde_extra_packages:
   - ark
   - kde-spectacle
   - print-manager
-  - cups
-  # Bureautique
-  - libreoffice
-  - chromium
-  - thunderbird
-
-# Mettre true pour l'installation complète (lourde)
 kde_install_full: false
-
-# Cible graphique systemd
-graphical_target: graphical.target
-
-# Session préférée: plasma (Wayland) ou plasmax11
 plasma_preferred_session: plasma
-
-# Configurer SDDM en Wayland (recommandé sur Trixie / Plasma 6)
 sddm_wayland: true
 
-# Locale / clavier (adapter si besoin)
-system_locale: fr_FR.UTF-8
-keyboard_layout: fr
-timezone: Europe/Paris
+# --- GNOME ---
+gnome_desktop_package: gnome-core
+gnome_extra_packages:
+  - gdm3
+  - gnome-terminal
+  - nautilus
+  - gnome-text-editor
+  - eog
+  - evince
+  - gnome-screenshot
+  - network-manager-gnome

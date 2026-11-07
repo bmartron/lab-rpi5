@@ -1,6 +1,6 @@
-# lab-rpi5 — Raspberry Pi 5 + KDE Plasma (Ansible)
+# lab-rpi5 — Raspberry Pi 5 + bureau au choix (Ansible)
 
-Provisionne un Raspberry Pi 5 (Raspberry Pi OS Lite) en bureau **KDE Plasma** via SSH/Ansible.
+Provisionne un Raspberry Pi 5 (Raspberry Pi OS Lite) en bureau **GNOME** ou **KDE Plasma** via SSH/Ansible.
 
 ## Prérequis (machine de contrôle)
 
@@ -23,14 +23,22 @@ cp inventory/group_vars/rpi5/secrets.yml.example inventory/group_vars/rpi5/secre
 # éditer secrets.yml
 ```
 
-## Déploiement
+## Choix du bureau
+
+Variable `desktop_environment` dans `inventory/group_vars/rpi5/main.yml` :
+
+- `gnome` (défaut) — GNOME + GDM3 (GNOME 48 sur Trixie)
+- `plasma` — KDE Plasma + SDDM (Plasma 6 sur Trixie)
 
 ```bash
 # Test de connexion
 ansible rpi5 -m ping
 
-# Installer base + KDE Plasma (redémarre le Pi à la fin)
+# GNOME (valeur group_vars)
 ansible-playbook playbooks/site.yml
+
+# Plasma (surcharge)
+ansible-playbook playbooks/site.yml -e desktop_environment=plasma
 ```
 
 Sans redémarrage automatique :
@@ -39,9 +47,12 @@ Sans redémarrage automatique :
 ansible-playbook playbooks/site.yml -e reboot_after_install=false
 ```
 
+Sur un Pi déjà en Plasma, un passage à GNOME installe GNOME et bascule GDM ; Plasma peut rester installé mais n’est plus le display manager par défaut (pas de purge automatique).
+
 ## Contenu
 
-- `roles/common` — apt upgrade, outils de base, NetworkManager, timezone
-- `roles/kde_plasma` — `kde-plasma-desktop`, SDDM, session Plasma (Wayland si Trixie / Plasma 6)
+- `roles/common` — apt upgrade, outils de base, NetworkManager, GPU/audio, apps bureautiques partagées
+- `roles/gnome` — `gnome-core`, GDM3, apps GNOME
+- `roles/kde_plasma` — `kde-plasma-desktop`, SDDM, apps KDE
 
-Sur **Bookworm** → Plasma 5.27 ; sur **Trixie** → Plasma 6.
+Sur **Bookworm** → Plasma 5.27 ; sur **Trixie** → Plasma 6 / GNOME 48.
