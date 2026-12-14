@@ -1,0 +1,44 @@
+---
+- name: Skip Argon ONE V5 when disabled
+  ansible.builtin.meta: end_role
+  when: not (argon_one_v5_enable | bool)
+
+- name: Ensure script download directory exists
+  ansible.builtin.file:
+    path: "{{ argon_one_v5_script_path | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Download official Argon ONE V5 setup script
+  ansible.builtin.get_url:
+    url: "{{ argon_one_v5_script_url }}"
+    dest: "{{ argon_one_v5_script_path }}"
+    mode: "0755"
+    force: true
+    headers:
+      User-Agent: "lab-rpi5-ansible/1.0"
+
+- name: Run Argon ONE V5 setup (fan, power button, OLED)
+  ansible.builtin.command:
+    cmd: "bash {{ argon_one_v5_script_path }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  register: argon_setup
+  changed_when: true
+  async: 3600
+  poll: 15
+
+- name: Ensure Argon daemon is enabled
+  ansible.builtin.systemd:
+    name: argononed
+    enabled: true
+    state: started
+    daemon_reload: true
+  failed_when: false
+
+- name: Post-install summary
+  ansible.builtin.debug:
+    msg: >-
+      Argon ONE V5 software installed.
+      Configure fan/OLED with: argon-config (or argonone-config).
+      OLED module uses the first 8 GPIO pins — reboot if the display is blank.

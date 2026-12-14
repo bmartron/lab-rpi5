@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: bmartron
+  description: Argon ONE V5 case software (fan, power button, OLED)
+  license: MIT
+  min_ansible_version: "2.14"
+dependencies: []

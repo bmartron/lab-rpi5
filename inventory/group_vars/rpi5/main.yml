@@ -1,16 +1,23 @@
 ---
-# Choix du bureau : plasma | gnome
+# Desktop choice: plasma | gnome
 desktop_environment: gnome
 
-# Cible graphique systemd
+# systemd graphical target
 graphical_target: graphical.target
 
-# Locale / clavier
+# Locale / keyboard
 system_locale: fr_FR.UTF-8
 keyboard_layout: fr
 timezone: Europe/Paris
 
-# --- Socle partagé (rôle common) ---
+# --- Lab user identity (login name + display names) ---
+lab_user: louise
+lab_user_firstname: Louise
+lab_user_lastname: ""
+# Shown on GDM / user menu; defaults to "Firstname Lastname"
+lab_user_displayname: "{{ (lab_user_firstname ~ ' ' ~ lab_user_lastname) | trim }}"
+
+# --- Shared baseline (common role) ---
 common_extra_packages:
   - gldriver-test
   - pipewire
@@ -49,3 +56,17 @@ gnome_extra_packages:
   - evince
   - gnome-screenshot
   - network-manager-gnome
+  # Dash to Dock + UI to configure extensions
+  - gnome-shell-extension-dashtodock
+  - gnome-shell-extension-manager
+  - gnome-tweaks
+
+gnome_dock_uuid: dash-to-dock@micxgx.gmail.com
+gnome_enabled_extensions:
+  - dash-to-dock@micxgx.gmail.com
+
+# --- Argon ONE V5 case (fan, power button, OLED screen) ---
+argon_one_v5_enable: true
+argon_one_v5_script_url: https://download.argon40.com/argon1v5.sh
+
+

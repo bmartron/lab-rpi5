@@ -1,23 +1,23 @@
 ---
-- name: Détecter la version Debian / Raspberry Pi OS
+- name: Detect Debian / Raspberry Pi OS version
   ansible.builtin.set_fact:
     rpi_os_codename: "{{ ansible_facts['lsb']['codename'] | default(ansible_facts['distribution_release']) }}"
     gnome_generation: "{{ ansible_facts['distribution_major_version'] }}"
 
-- name: Afficher la cible GNOME détectée
+- name: Show detected GNOME target
   ansible.builtin.debug:
     msg: >-
       OS={{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
       ({{ rpi_os_codename }}) → GNOME via {{ gnome_desktop_package }}
 
-- name: Préselectionner GDM comme display manager (debconf)
+- name: Preselect GDM as display manager (debconf)
   ansible.builtin.debconf:
     name: gdm3
     question: shared/default-x-display-manager
     value: gdm3
     vtype: select
 
-- name: Installer GNOME Desktop (métapaquet)
+- name: Install GNOME Desktop (metapackage)
   ansible.builtin.apt:
     name: "{{ gnome_desktop_package }}"
     state: present
@@ -26,14 +26,80 @@
   async: 7200
   poll: 30
 
-- name: Installer paquets complémentaires GNOME / GDM
+- name: Install complementary GNOME / GDM packages
   ansible.builtin.apt:
     name: "{{ gnome_extra_packages }}"
     state: present
   environment:
     DEBIAN_FRONTEND: noninteractive
 
-- name: Localiser l'unité systemd GDM
+- name: Ensure dconf system profile exists
+  ansible.builtin.copy:
+    dest: /etc/dconf/profile/user
+    mode: "0644"
+    content: |
+      user-db:user
+      system-db:local
+
+- name: Ensure dconf local database directory exists
+  ansible.builtin.file:
+    path: /etc/dconf/db/local.d
+    state: directory
+    mode: "0755"
+
+- name: Enable Dash to Dock system-wide via dconf
+  ansible.builtin.template:
+    src: 00-extensions.dconf.j2
+    dest: /etc/dconf/db/local.d/00-extensions
+    mode: "0644"
+  notify: Update dconf database
+
+- name: Flush dconf handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Disable Dash to Panel if present
+  ansible.builtin.shell: |
+    uid="$(id -u {{ lab_user }})"
+    bus="/run/user/${uid}/bus"
+    uuid_old="dash-to-panel@jderose9.github.com"
+    if [ -S "$bus" ]; then
+      sudo -u {{ lab_user }} DBUS_SESSION_BUS_ADDRESS="unix:path=${bus}" \
+        gnome-extensions disable "$uuid_old" || true
+    else
+      sudo -u {{ lab_user }} dbus-run-session -- \
+        gnome-extensions disable "$uuid_old" || true
+    fi
+  args:
+    executable: /bin/bash
+  failed_when: false
+  changed_when: false
+
+- name: Remove Dash to Panel package if installed
+  ansible.builtin.apt:
+    name: gnome-shell-extension-dash-to-panel
+    state: absent
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Enable Dash to Dock for lab user (session if available)
+  ansible.builtin.shell: |
+    uid="$(id -u {{ lab_user }})"
+    bus="/run/user/${uid}/bus"
+    if [ -S "$bus" ]; then
+      sudo -u {{ lab_user }} DBUS_SESSION_BUS_ADDRESS="unix:path=${bus}" \
+        gnome-extensions enable {{ gnome_dock_uuid }}
+    else
+      sudo -u {{ lab_user }} dbus-run-session -- \
+        gnome-extensions enable {{ gnome_dock_uuid }} || true
+    fi
+  args:
+    executable: /bin/bash
+  register: gnome_ext_enable
+  changed_when: gnome_ext_enable.rc == 0
+  failed_when: false
+
+
+- name: Locate GDM systemd unit
   ansible.builtin.shell: |
     for f in /lib/systemd/system/gdm3.service \
              /usr/lib/systemd/system/gdm3.service \
@@ -45,32 +111,32 @@
   register: gdm_unit_find
   changed_when: false
 
-- name: Définir GDM comme display manager systemd
+- name: Set GDM as systemd display manager
   ansible.builtin.file:
     src: "{{ gdm_unit_find.stdout }}"
     dest: /etc/systemd/system/display-manager.service
     state: link
     force: true
 
-- name: Enregistrer GDM dans default-display-manager
+- name: Record GDM in default-display-manager
   ansible.builtin.copy:
     dest: /etc/X11/default-display-manager
     content: "/usr/sbin/gdm3\n"
     mode: "0644"
 
-- name: Activer la cible graphique
+- name: Enable graphical target
   ansible.builtin.command:
     cmd: systemctl set-default {{ graphical_target }}
   changed_when: true
 
-- name: Arrêter SDDM s'il est actif (évite conflit DM)
+- name: Stop SDDM if active (avoid DM conflict)
   ansible.builtin.systemd:
     name: sddm
     state: stopped
     enabled: false
   failed_when: false
 
-- name: Activer et démarrer GDM
+- name: Enable and start GDM
   ansible.builtin.systemd:
     name: gdm3
     enabled: true
@@ -78,8 +144,8 @@
     daemon_reload: true
   failed_when: false
 
-- name: Résumé post-installation
+- name: Post-install summary
   ansible.builtin.debug:
     msg: >-
-      GNOME installé ({{ gnome_desktop_package }}).
-      Redémarrer le Pi pour démarrer sur GDM / GNOME Wayland.
+      GNOME installed ({{ gnome_desktop_package }}).
+      Reboot the Pi to start on GDM / GNOME Wayland.

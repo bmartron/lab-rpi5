@@ -1,0 +1,4 @@
+---
+argon_one_v5_enable: true
+argon_one_v5_script_url: https://download.argon40.com/argon1v5.sh
+argon_one_v5_script_path: /usr/local/src/argon1v5.sh

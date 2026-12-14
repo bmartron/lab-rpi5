@@ -1,23 +1,23 @@
 ---
-- name: Détecter la version Debian / Raspberry Pi OS
+- name: Detect Debian / Raspberry Pi OS version
   ansible.builtin.set_fact:
     rpi_os_codename: "{{ ansible_facts['lsb']['codename'] | default(ansible_facts['distribution_release']) }}"
     plasma_generation: "{{ '6' if (ansible_facts['distribution_major_version'] | int) >= 13 else '5' }}"
 
-- name: Afficher la cible Plasma détectée
+- name: Show detected Plasma target
   ansible.builtin.debug:
     msg: >-
       OS={{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
       ({{ rpi_os_codename }}) → KDE Plasma {{ plasma_generation }}
 
-- name: Préselectionner SDDM comme display manager (debconf)
+- name: Preselect SDDM as display manager (debconf)
   ansible.builtin.debconf:
     name: sddm
     question: shared/default-x-display-manager
     value: sddm
     vtype: select
 
-- name: Installer KDE Plasma Desktop (métapaquet)
+- name: Install KDE Plasma Desktop (metapackage)
   ansible.builtin.apt:
     name: "{{ kde_desktop_package }}"
     state: present
@@ -26,7 +26,7 @@
   async: 7200
   poll: 30
 
-- name: Installer KDE Full (optionnel)
+- name: Install KDE Full (optional)
   ansible.builtin.apt:
     name: kde-full
     state: present
@@ -36,26 +36,26 @@
   async: 10800
   poll: 30
 
-- name: Installer paquets complémentaires Plasma / SDDM / GPU
+- name: Install complementary Plasma / SDDM / GPU packages
   ansible.builtin.apt:
     name: "{{ kde_extra_packages }}"
     state: present
   environment:
     DEBIAN_FRONTEND: noninteractive
 
-- name: Créer le répertoire de configuration SDDM
+- name: Create SDDM config directory
   ansible.builtin.file:
     path: /etc/sddm.conf.d
     state: directory
     mode: "0755"
 
-- name: Configurer SDDM (autologin désactivé, session Plasma)
+- name: Configure SDDM (autologin off, Plasma session)
   ansible.builtin.template:
     src: sddm.conf.j2
     dest: /etc/sddm.conf.d/kde.conf
     mode: "0644"
 
-- name: Configurer SDDM Wayland (Plasma 6 / Trixie)
+- name: Configure SDDM Wayland (Plasma 6 / Trixie)
   ansible.builtin.copy:
     dest: /etc/sddm.conf.d/wayland.conf
     mode: "0644"
@@ -68,33 +68,33 @@
       CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
   when: sddm_wayland | bool and (plasma_generation | int) >= 6
 
-- name: Définir SDDM comme display manager par défaut
+- name: Set SDDM as default display manager
   ansible.builtin.file:
     src: /usr/lib/systemd/system/sddm.service
     dest: /etc/systemd/system/display-manager.service
     state: link
     force: true
 
-- name: Enregistrer SDDM dans default-display-manager
+- name: Record SDDM in default-display-manager
   ansible.builtin.copy:
     dest: /etc/X11/default-display-manager
     content: "/usr/bin/sddm\n"
     mode: "0644"
 
-- name: Activer la cible graphique
+- name: Enable graphical target
   ansible.builtin.command:
     cmd: systemctl set-default {{ graphical_target }}
   changed_when: true
   register: set_graphical
 
-- name: Arrêter GDM s'il est actif (évite conflit DM)
+- name: Stop GDM if active (avoid DM conflict)
   ansible.builtin.systemd:
     name: gdm3
     state: stopped
     enabled: false
   failed_when: false
 
-- name: Activer et démarrer SDDM
+- name: Enable and start SDDM
   ansible.builtin.systemd:
     name: sddm
     enabled: true
@@ -102,9 +102,9 @@
     daemon_reload: true
   failed_when: false
 
-- name: Résumé post-installation
+- name: Post-install summary
   ansible.builtin.debug:
     msg: >-
-      KDE Plasma {{ plasma_generation }} installé.
-      Redémarrer le Pi pour démarrer sur SDDM / Plasma
-      (session recommandée: Plasma Wayland sur Trixie, Plasma X11 si souci GPU).
+      KDE Plasma {{ plasma_generation }} installed.
+      Reboot the Pi to start on SDDM / Plasma
+      (recommended session: Plasma Wayland on Trixie, Plasma X11 if GPU issues).

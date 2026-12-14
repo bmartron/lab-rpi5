@@ -1,25 +1,28 @@
 ---
-- name: Lab RPi5 — base + bureau au choix
+- name: Lab RPi5 — base + selectable desktop
   hosts: rpi5
   gather_facts: true
   pre_tasks:
-    - name: Valider le choix de bureau
+    - name: Validate desktop choice
       ansible.builtin.assert:
         that:
           - desktop_environment is defined
           - desktop_environment in ['plasma', 'gnome']
         fail_msg: >-
-          desktop_environment doit être 'plasma' ou 'gnome'
-          (reçu: {{ desktop_environment | default('non défini') }})
+          desktop_environment must be 'plasma' or 'gnome'
+          (got: {{ desktop_environment | default('undefined') }})
   roles:
     - role: common
     - role: kde_plasma
       when: desktop_environment == 'plasma'
     - role: gnome
       when: desktop_environment == 'gnome'
+    - role: argon_one_v5
+      when: argon_one_v5_enable | default(true) | bool
+
   post_tasks:
-    - name: Redémarrer pour démarrer sur le bureau choisi
+    - name: Reboot to start the selected desktop
       ansible.builtin.reboot:
-        msg: "Redémarrage après installation {{ desktop_environment }}"
+        msg: "Reboot after {{ desktop_environment }} install"
         reboot_timeout: 600
       when: reboot_after_install | default(true) | bool

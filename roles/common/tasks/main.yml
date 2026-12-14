@@ -1,16 +1,16 @@
 ---
-- name: Mise à jour du cache apt
+- name: Update apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
 
-- name: Upgrade complet du système
+- name: Full system upgrade
   ansible.builtin.apt:
     upgrade: full
     autoremove: true
     autoclean: true
 
-- name: Installer utilitaires de base
+- name: Install base utilities
   ansible.builtin.apt:
     name:
       - sudo
@@ -27,19 +27,49 @@
       - network-manager
     state: present
 
-- name: Installer paquets partagés (GPU, audio, impression, bureautique)
+- name: Install shared packages (GPU, audio, printing, office)
   ansible.builtin.apt:
     name: "{{ common_extra_packages }}"
     state: present
 
-- name: Configurer le fuseau horaire
+- name: Set timezone
   community.general.timezone:
     name: "{{ timezone }}"
   ignore_errors: true
 
-- name: S'assurer que NetworkManager est actif
+- name: Ensure NetworkManager is active
   ansible.builtin.systemd:
     name: NetworkManager
     enabled: true
     state: started
   failed_when: false
+
+- name: Set lab user display name (GECOS)
+  ansible.builtin.user:
+    name: "{{ lab_user }}"
+    comment: "{{ lab_user_displayname }}"
+  when: lab_user is defined and lab_user_displayname | length > 0
+
+- name: Update AccountsService RealName for GDM
+  community.general.ini_file:
+    path: "/var/lib/AccountsService/users/{{ lab_user }}"
+    section: User
+    option: RealName
+    value: "{{ lab_user_displayname }}"
+    mode: "0600"
+    owner: root
+    group: root
+  when: lab_user is defined and lab_user_displayname | length > 0
+
+- name: Mark AccountsService account as non-system
+  community.general.ini_file:
+    path: "/var/lib/AccountsService/users/{{ lab_user }}"
+    section: User
+    option: SystemAccount
+    value: "false"
+    mode: "0600"
+    owner: root
+    group: root
+  when: lab_user is defined and lab_user_displayname | length > 0
+
+
