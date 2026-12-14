@@ -32,6 +32,57 @@
     name: "{{ common_extra_packages }}"
     state: present
 
+- name: Install French locale and application language packs
+  ansible.builtin.apt:
+    name: "{{ locale_language_packages }}"
+    state: present
+
+- name: Generate system locale
+  community.general.locale_gen:
+    name: "{{ system_locale }}"
+    state: present
+
+- name: Set default system locale
+  ansible.builtin.copy:
+    dest: /etc/default/locale
+    mode: "0644"
+    content: |
+      LANG={{ system_locale }}
+      LANGUAGE=fr_FR:fr
+      LC_ALL={{ system_locale }}
+
+- name: Apply locale with localectl
+  ansible.builtin.command:
+    cmd: localectl set-locale LANG={{ system_locale }}
+  changed_when: true
+  failed_when: false
+
+- name: Configure keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    mode: "0644"
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="{{ keyboard_layout }}"
+      XKBVARIANT="{{ keyboard_variant }}"
+      XKBOPTIONS=""
+      BACKSPACE="guess"
+
+- name: Apply keyboard layout with localectl
+  ansible.builtin.command:
+    cmd: localectl set-x11-keymap {{ keyboard_layout }} pc105 {{ keyboard_variant }}
+  when: keyboard_variant | length > 0
+  changed_when: true
+  failed_when: false
+
+- name: Apply keyboard layout with localectl (no variant)
+  ansible.builtin.command:
+    cmd: localectl set-x11-keymap {{ keyboard_layout }}
+  when: keyboard_variant | length == 0
+  changed_when: true
+  failed_when: false
+
+
 - name: Set timezone
   community.general.timezone:
     name: "{{ timezone }}"
@@ -71,5 +122,29 @@
     owner: root
     group: root
   when: lab_user is defined and lab_user_displayname | length > 0
+
+- name: Set AccountsService language to French
+  community.general.ini_file:
+    path: "/var/lib/AccountsService/users/{{ lab_user }}"
+    section: User
+    option: Language
+    value: "{{ system_locale }}"
+    mode: "0600"
+    owner: root
+    group: root
+  when: lab_user is defined
+
+- name: Set lab user language environment
+  ansible.builtin.copy:
+    dest: "/home/{{ lab_user }}/.config/locale.conf"
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+    content: |
+      LANG={{ system_locale }}
+      LANGUAGE=fr_FR:fr
+      LC_ALL={{ system_locale }}
+  when: lab_user is defined
+
 
 

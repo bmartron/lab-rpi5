@@ -71,6 +71,17 @@ lab_user_displayname: "Louise" # or leave default: Firstname + Lastname
 
 Ansible sets the GECOS comment and AccountsService `RealName` (GDM label).
 
+## French locale and apps
+
+Default locale is `fr_FR.UTF-8` with keyboard `fr`. The `common` role also installs French packs for:
+
+- LibreOffice (`libreoffice-l10n-fr`, help, hyphenation, thesaurus)
+- Thunderbird (`thunderbird-l10n-fr`)
+- Chromium (`chromium-l10n`)
+- Spellcheck (`hunspell-fr`, `aspell-fr`)
+
+GNOME / system UI follow `LANG` after logout or reboot.
+
 ## Desktop choice
 
 Variable `desktop_environment` in `inventory/group_vars/rpi5/main.yml`:

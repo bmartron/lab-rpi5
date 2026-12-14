@@ -8,7 +8,20 @@ graphical_target: graphical.target
 # Locale / keyboard
 system_locale: fr_FR.UTF-8
 keyboard_layout: fr
+keyboard_variant: ""
 timezone: Europe/Paris
+
+# French UI / spellcheck packs for apps
+locale_language_packages:
+  - locales
+  - libreoffice-l10n-fr
+  - libreoffice-help-fr
+  - thunderbird-l10n-fr
+  - chromium-l10n
+  - hunspell-fr
+  - hyphen-fr
+  - mythes-fr
+  - aspell-fr
 
 # --- Lab user identity (login name + display names) ---
 lab_user: louise
@@ -26,6 +39,7 @@ common_extra_packages:
   - libreoffice
   - chromium
   - thunderbird
+
 
 # --- KDE Plasma ---
 kde_desktop_package: kde-plasma-desktop
